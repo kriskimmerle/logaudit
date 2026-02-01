@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=45", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "logaudit"
+version = "1.0.0"
+description = "A zero-dependency Python log hygiene scanner"
+authors = [
+    {name = "Kris Kimmerle", email = "kris@kimmerle.dev"}
+]
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.7"
+keywords = ["logging", "security", "linter", "static-analysis", "audit"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.7",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Security",
+]
+
+[project.urls]
+Homepage = "https://github.com/kriskimmerle/logaudit"
+Repository = "https://github.com/kriskimmerle/logaudit"
+Issues = "https://github.com/kriskimmerle/logaudit/issues"
+
+[project.scripts]
+logaudit = "logaudit:main"
+
+[tool.setuptools]
+py-modules = ["logaudit"]
