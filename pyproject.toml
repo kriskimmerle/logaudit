@@ -1,40 +1,34 @@
 [build-system]
-requires = ["setuptools>=45", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.backends._legacy:_Backend"
 
 [project]
 name = "logaudit"
-version = "1.0.0"
-description = "A zero-dependency Python log hygiene scanner"
-authors = [
-    {name = "Kris Kimmerle", email = "kris@kimmerle.dev"}
-]
+version = "0.1.0"
+description = "Python Logging Best Practices Auditor — zero-dependency static analysis for logging antipatterns"
 readme = "README.md"
-license = {text = "MIT"}
-requires-python = ">=3.7"
-keywords = ["logging", "security", "linter", "static-analysis", "audit"]
+license = "MIT"
+requires-python = ">=3.9"
+authors = [
+    { name = "Kris Kimmerle" },
+]
+keywords = ["logging", "linter", "static-analysis", "audit", "best-practices", "python"]
 classifiers = [
     "Development Status :: 4 - Beta",
+    "Environment :: Console",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.7",
-    "Programming Language :: Python :: 3.8",
     "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Software Development :: Quality Assurance",
-    "Topic :: Security",
+    "Topic :: Software Development :: Testing",
 ]
-
-[project.urls]
-Homepage = "https://github.com/kriskimmerle/logaudit"
-Repository = "https://github.com/kriskimmerle/logaudit"
-Issues = "https://github.com/kriskimmerle/logaudit/issues"
+urls = { Homepage = "https://github.com/kriskimmerle/logaudit" }
 
 [project.scripts]
 logaudit = "logaudit:main"
-
-[tool.setuptools]
-py-modules = ["logaudit"]

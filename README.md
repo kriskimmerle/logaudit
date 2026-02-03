@@ -1,327 +1,220 @@
 # logaudit
 
-**A zero-dependency Python log hygiene scanner**
+**Python Logging Best Practices Auditor** — Zero-dependency static analysis tool that audits Python code for logging antipatterns, performance issues, and best practice violations.
 
-logaudit is a static analysis tool that scans Python source code for logging anti-patterns. It helps prevent secrets leaks, PII exposure, performance issues, and security vulnerabilities in your logging code.
+Like `pylint` for logging, but dedicated and comprehensive. Every Python project uses logging; logaudit makes sure it's done right.
 
-## Features
+## Why?
 
-- 🔍 **AST-based analysis** — Accurate detection using Python's built-in `ast` module
-- 🚫 **Zero dependencies** — Uses only Python standard library
-- 🛡️ **Security-focused** — Detects secrets, PII, and injection vulnerabilities
-- ⚡ **Performance tips** — Identifies inefficient logging patterns
-- 📊 **Multiple output formats** — Human-readable text or JSON for CI/CD
-- 🎯 **Configurable** — Ignore specific rules or set severity thresholds
+Existing tools have a few logging rules scattered among hundreds of others:
+- **pylint**: 3 rules (W1201, W1202, W1203) — just format style
+- **Ruff**: 1 rule (G004) — just f-strings
+- **flake8-logging**: ~5 rules — needs flake8 + install
+
+**logaudit** provides **20 dedicated rules** covering format performance, exception handling, security, and best practices — all in a single zero-dependency file.
 
 ## Installation
 
-### From source
 ```bash
+# Just download it (zero dependencies, Python 3.9+)
+curl -O https://raw.githubusercontent.com/kriskimmerle/logaudit/main/logaudit.py
+chmod +x logaudit.py
+
+# Or clone
 git clone https://github.com/kriskimmerle/logaudit.git
 cd logaudit
-chmod +x logaudit.py
+python logaudit.py --help
 ```
 
-### Direct download
-```bash
-curl -o logaudit.py https://raw.githubusercontent.com/kriskimmerle/logaudit/main/logaudit.py
-chmod +x logaudit.py
-```
-
-## Usage
-
-### Basic usage
-```bash
-# Scan current directory
-python3 logaudit.py
-
-# Scan specific files
-python3 logaudit.py myapp.py utils.py
-
-# Scan directory recursively
-python3 logaudit.py -r src/
-
-# CI mode (exit 1 if issues found)
-python3 logaudit.py --check src/
-```
-
-### Options
-
-```
-logaudit [OPTIONS] PATH [PATH...]
-
-Options:
-  --format text|json         Output format (default: text)
-  --severity info|warning|error   Minimum severity to show (default: info)
-  --ignore RULE_ID          Ignore specific rules (repeatable)
-  --check                   Exit 1 if any issues found (CI mode)
-  --list-rules              Show all available rules
-  -q, --quiet               Only show errors (suppress details)
-  -r, --recursive           Scan directories recursively
-  -h, --help                Show help message
-```
-
-### Examples
+## Quick Start
 
 ```bash
-# Show only errors and warnings
-python3 logaudit.py --severity warning myapp.py
+# Audit a file
+python logaudit.py myapp.py
+
+# Audit a project
+python logaudit.py src/
+
+# CI mode (exit 1 if score < 80)
+python logaudit.py --check --min-score 80 .
+
+# JSON output
+python logaudit.py --json .
+
+# Only show errors
+python logaudit.py --severity error .
 
 # Ignore specific rules
-python3 logaudit.py --ignore LA003 --ignore LA006 src/
+python logaudit.py --ignore LOG005,LOG015 .
 
-# JSON output for CI integration
-python3 logaudit.py --format json --check src/ > audit.json
-
-# List all rules
-python3 logaudit.py --list-rules
+# Pipe from stdin
+cat app.py | python logaudit.py -
 ```
 
-## Rules
+## Rules (20)
 
-### LA001: Secrets in log calls [ERROR]
-Detects potential secrets in logging calls.
+### Errors (security & correctness)
 
-**Triggers on:**
-- `password=`, `passwd=`, `pwd=`
-- `secret=`, `secret_key=`
-- `token=`, `access_token=`, `auth_token=`
-- `api_key=`, `apikey=`
-- `credential=`, `credentials=`
-- `private_key=`, `priv_key=`
+| Rule | Name | Description |
+|------|------|-------------|
+| LOG006 | missing-exc-info | Logging in exception handler without `exc_info`; traceback will be lost |
+| LOG007 | exception-swallowed | Exception caught but not logged; failure will be invisible |
+| LOG012 | sensitive-data-logged | Potential sensitive data (passwords, tokens, keys) in log message |
 
-**Bad:**
-```python
-logger.info(f"Login: password={password}")
-logger.debug(f"API key: api_key={key}")
+### Warnings (performance & antipatterns)
+
+| Rule | Name | Description |
+|------|------|-------------|
+| LOG001 | logging-fstring | f-string in logging call; use lazy `%` formatting for deferred evaluation |
+| LOG002 | logging-format-string | `.format()` in logging call; use lazy `%` formatting |
+| LOG004 | logging-string-concat | String concatenation in logging call |
+| LOG005 | print-instead-of-logging | `print()` used when logging module is imported |
+| LOG008 | exception-outside-handler | `logger.exception()` used outside except block |
+| LOG010 | root-logger | Root logger used directly (`logging.info` vs `logger.info`) |
+| LOG013 | logging-in-comprehension | Logging call inside comprehension or lambda |
+| LOG017 | wrong-exception-level | Exception logged at debug/info level instead of error |
+
+### Info (style & improvements)
+
+| Rule | Name | Description |
+|------|------|-------------|
+| LOG003 | logging-percent-format | `%` formatting used in logging call; pass args to function instead |
+| LOG009 | redundant-exc-info | Redundant `exc_info=True` with `logger.exception()` |
+| LOG011 | logger-name-mismatch | Logger name doesn't match module name |
+| LOG014 | expensive-debug-log | Expensive computation in debug log without level guard |
+| LOG015 | missing-logging-import | File uses `print()` extensively but doesn't import logging |
+| LOG016 | inconsistent-logger-names | Multiple logger variable names in same file |
+| LOG018 | generic-log-message | Generic log message without context ("error occurred") |
+| LOG019 | log-message-too-long | Log message exceeds 200 characters |
+| LOG020 | duplicate-log-message | Duplicate log message in same function |
+
+## Example Output
+
 ```
+$ python logaudit.py examples/bad_logging.py --verbose
 
-**Good:**
-```python
-logger.info("Login attempt: user=%s", username)
-logger.debug("API authentication successful")
+  WARNING  LOG001  bad_logging.py:11  f-string used in logging call
+           logger.info(f"Processing user {user_id}")
+    ERROR  LOG012  bad_logging.py:23  Potential sensitive data in log message
+           Sensitive variable: 'password'
+    ERROR  LOG006  bad_logging.py:41  Logging in exception handler without exc_info
+           logger.error("Something failed")
+    ERROR  LOG007  bad_logging.py:42  Exception caught but not logged
+           except TypeError:
+  WARNING  LOG017  bad_logging.py:47  Exception logged at debug/info level
+           logger.debug("Got an error: %s", e)
+
+────────────────────────────────────────────────────────────
+  Grade: F  Score: 7/100  (1 files scanned)
+  3 errors, 7 warnings, 14 info
+────────────────────────────────────────────────────────────
+
+  Fix suggestions:
+  LOG001: Replace logger.info(f"...") with logger.info("...%s...", arg)
+  LOG012: Remove or mask sensitive data before logging
+  LOG006: Add exc_info=True or use logger.exception()
+  ...
 ```
-
----
-
-### LA002: PII in log calls [ERROR]
-Detects potential Personally Identifiable Information in log strings.
-
-**Triggers on:**
-- Email addresses
-- Phone numbers (various formats)
-- Social Security Numbers
-- IP addresses
-
-**Bad:**
-```python
-logger.info(f"User email: {email}")
-logger.debug(f"Phone: {phone}, SSN: {ssn}")
-```
-
-**Good:**
-```python
-logger.info("User registered: user_id=%s", user_id)
-logger.debug("Contact info updated for user %s", user_id)
-```
-
----
-
-### LA003: print() instead of logger [WARNING]
-Flags `print()` calls that should use proper logging.
-
-**Bad:**
-```python
-def process_data():
-    print("Processing started")
-    print(f"Error: {error}")
-```
-
-**Good:**
-```python
-def process_data():
-    logger.info("Processing started")
-    logger.error("Error: %s", error)
-```
-
----
-
-### LA004: f-string in log calls [WARNING]
-Flags f-strings in logging calls. Use lazy formatting for better performance.
-
-**Bad:**
-```python
-logger.info(f"User {user_id} performed {action}")
-logger.debug(f"Result: {result}")
-```
-
-**Good:**
-```python
-logger.info("User %s performed %s", user_id, action)
-logger.debug("Result: %s", result)
-```
-
-**Why?** Lazy formatting only evaluates arguments if the log level is enabled.
-
----
-
-### LA005: Wrong log level in exception handler [WARNING]
-Flags `info` or `debug` logging in exception handlers.
-
-**Bad:**
-```python
-try:
-    risky_operation()
-except Exception:
-    logger.info("An error occurred")  # Too low level!
-```
-
-**Good:**
-```python
-try:
-    risky_operation()
-except Exception as e:
-    logger.error("Operation failed: %s", e)
-    # or
-    logger.exception("Operation failed")
-```
-
----
-
-### LA006: Bare exception logging [INFO]
-Flags exception logging without including the exception variable.
-
-**Bad:**
-```python
-try:
-    operation()
-except ValueError as e:
-    logger.error("An error occurred")  # Exception details lost!
-```
-
-**Good:**
-```python
-try:
-    operation()
-except ValueError as e:
-    logger.error("Operation failed: %s", e)
-    # or
-    logger.exception("Operation failed")
-```
-
----
-
-### LA007: Hardcoded sensitive filenames in logs [WARNING]
-Flags logging of sensitive file paths.
-
-**Triggers on:**
-- `/etc/shadow`, `/etc/passwd`
-- `~/.ssh/*`, `~/.aws/credentials`
-- `.pem`, `.key` files
-- `id_rsa`, `id_dsa`
-
-**Bad:**
-```python
-logger.info("Reading /etc/shadow")
-logger.debug(f"SSH key: ~/.ssh/id_rsa")
-```
-
-**Good:**
-```python
-logger.info("Reading system configuration")
-logger.debug("SSH key loaded successfully")
-```
-
----
-
-### LA008: Log format string injection [ERROR]
-Flags potential format string injection vulnerabilities.
-
-**Bad:**
-```python
-def log_message(user_input):
-    logger.info(user_input)  # Injection risk!
-    logger.info("Message: {}".format(user_input))
-    logger.info("Message: %s" % user_input)
-```
-
-**Good:**
-```python
-def log_message(user_input):
-    logger.info("User message: %s", user_input)
-```
-
----
 
 ## CI/CD Integration
 
 ### GitHub Actions
+
 ```yaml
-- name: Run logaudit
-  run: |
-    curl -o logaudit.py https://raw.githubusercontent.com/kriskimmerle/logaudit/main/logaudit.py
-    python3 logaudit.py --check --format json src/ > logaudit-report.json
+- name: Audit logging
+  run: python logaudit.py --check --min-score 80 src/
 ```
 
-### GitLab CI
+### Pre-commit
+
 ```yaml
-logaudit:
-  script:
-    - python3 logaudit.py --check --severity warning src/
+- repo: local
+  hooks:
+    - id: logaudit
+      name: logaudit
+      entry: python logaudit.py --check
+      language: python
+      types: [python]
 ```
 
-### Pre-commit hook
-```bash
-#!/bin/bash
-# .git/hooks/pre-commit
-python3 logaudit.py --check --severity error $(git diff --cached --name-only --diff-filter=ACM | grep '\.py$')
+## Options
+
+```
+-h, --help              Show help
+-v, --version           Show version
+--check                 Exit 1 if score below threshold (CI mode)
+--min-score N           Minimum score for --check (default: 80)
+--json                  Output as JSON
+--severity LEVEL        Minimum severity: error, warning, info
+--ignore RULES          Comma-separated rules to ignore
+--verbose               Show fix suggestions
+--no-color              Disable colored output
+--list-rules            List all rules
 ```
 
-## Development
+## JSON Output
 
-### Run tests
-```bash
-# Test against bad example (should find issues)
-python3 logaudit.py examples/bad_logging.py
-
-# Test against good example (should be clean)
-python3 logaudit.py examples/good_logging.py
+```json
+{
+  "grade": "F",
+  "score": 7,
+  "files_scanned": 1,
+  "total_findings": 24,
+  "errors": 3,
+  "warnings": 7,
+  "info": 14,
+  "findings": [
+    {
+      "rule": "LOG001",
+      "severity": "warning",
+      "message": "f-string used in logging call...",
+      "file": "bad_logging.py",
+      "line": 11,
+      "context": "logger.info(f\"Processing user {user_id}\")"
+    }
+  ]
+}
 ```
 
-### Project structure
+## Why These Rules Matter
+
+### Performance (LOG001-LOG004)
+f-strings and `.format()` are evaluated **immediately**, even if the log level is disabled. With lazy `%` formatting, the string is only formatted when the message is actually logged:
+```python
+# BAD: string always formatted, even at WARNING level
+logger.debug(f"Processing {len(expensive_list)} items")
+
+# GOOD: string only formatted if DEBUG is enabled
+logger.debug("Processing %d items", len(expensive_list))
 ```
-logaudit/
-├── logaudit.py         # Main tool (single file, zero dependencies)
-├── README.md           # This file
-├── LICENSE             # MIT License
-├── pyproject.toml      # Package metadata
-└── examples/
-    ├── good_logging.py # Clean code examples
-    └── bad_logging.py  # Anti-pattern examples
+
+### Security (LOG012)
+Sensitive data in logs is a compliance nightmare (GDPR, PCI-DSS, HIPAA):
+```python
+# BAD: password ends up in log files
+logger.info("Login attempt: user=%s, password=%s", user, password)
+
+# GOOD: never log credentials
+logger.info("Login attempt: user=%s", user)
 ```
 
-## Why logaudit?
+### Correctness (LOG006-LOG007)
+Lost tracebacks make debugging impossible:
+```python
+# BAD: traceback is lost
+except Exception as e:
+    logger.error("Failed: %s", e)
 
-**Security:** Accidentally logging secrets or PII is a common mistake that can lead to data breaches.
+# GOOD: traceback preserved
+except Exception as e:
+    logger.exception("Failed")  # or logger.error("...", exc_info=True)
+```
 
-**Performance:** f-strings in log calls are evaluated even when logging is disabled. Lazy formatting is more efficient.
+## Requirements
 
-**Best practices:** Enforcing consistent logging patterns makes debugging easier and logs more useful.
-
-**Zero dependencies:** Works everywhere Python 3.7+ runs. No installation headaches.
-
-## Contributing
-
-Contributions welcome! Ideas for new rules:
-- Logging in loops without rate limiting
-- Missing contextual information (request IDs, user IDs)
-- Overly verbose debug logs
-- Structured logging violations
+- Python 3.9+
+- Zero dependencies (uses only `ast`, `json`, `os`, `re`, `sys` from stdlib)
 
 ## License
 
-MIT License - see LICENSE file for details.
-
-## Author
-
-Built by [@kriskimmerle](https://github.com/kriskimmerle)
+MIT
